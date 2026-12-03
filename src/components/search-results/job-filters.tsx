@@ -1,4 +1,5 @@
 import FilterButton from './filter-button';
+import { jobSalaryOptions } from '@/lib/job-search';
 
 interface JobFiltersProps {
   jobTypeFilter: string;
@@ -29,7 +30,7 @@ const JobFilters = ({
 
       <FilterButton
         title="Salary"
-        options={['$40k+', '$60k+', '$80k+', '$100k+', '$120k+', '$140k+', '$160k+', '$180k+']}
+        options={jobSalaryOptions}
         value={salaryFilter}
         onSelect={(value) => setSalaryFilter(value)}
         placeholder="Select salary range..."

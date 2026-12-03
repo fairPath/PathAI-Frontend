@@ -10,6 +10,7 @@ type StubState = {
   user?: Record<string, unknown>;
   latest?: Analysis[];
   dailyJobMatchSaveStatus?: number;
+  dailyJobMatchCriteria?: null;
   analyze?: { status: number; body?: unknown; raw?: string };
   afterAnalyze?: Analysis[] | null;
   deletion?: { status: number; body: unknown };

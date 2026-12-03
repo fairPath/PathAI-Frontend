@@ -25,6 +25,8 @@ const salaryMinConversion: Record<string, string> = {
   '$180k+': '180000',
 };
 
+export const jobSalaryOptions = Object.keys(salaryMinConversion);
+
 const getSearchParamValue = (value: SearchParamValue): string => {
   if (Array.isArray(value)) {
     return value[0] ?? '';
