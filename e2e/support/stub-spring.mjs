@@ -90,7 +90,7 @@ const server = http.createServer(async (req, res) => {
         return send(res, state.dailyJobMatchSaveStatus, {});
       state.dailyJobMatch = (await readJson(req)).enabled;
     }
-    return send(res, 200, { enabled: state.dailyJobMatch });
+    return send(res, 200, { enabled: state.dailyJobMatch, criteria: state.dailyJobMatchCriteria });
   }
   if (req.method === 'GET' && pathname === '/resumes/analysis') {
     if (state.latest.length === 0) return send(res, 204);
