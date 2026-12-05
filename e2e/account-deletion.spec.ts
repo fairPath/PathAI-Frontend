@@ -39,11 +39,11 @@ test('normal deletion polls, signs out, and retains completion after refresh in 
       ])
     );
 
-  await stub.set({ deletionStatus: { status: 200, body: { status: 'completed' } } });
+  // Spring answers only 'requested' or 'missing'; 'missing' after a request means it finished.
+  await stub.set({ deletionStatus: { status: 200, body: { status: 'missing' } } });
   const completion = page.getByText('Your account and all its data have been deleted.');
   await expect(completion).toBeVisible({ timeout: 10_000 });
 
-  await stub.set({ deletionStatus: { status: 200, body: { status: 'missing' } } });
   const beforeReload = (await stub.requests()).filter(({ path }) => path === statusEndpoint);
   await page.reload();
   await expect(completion).toBeVisible();
