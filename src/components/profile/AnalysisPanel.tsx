@@ -71,27 +71,20 @@ export function AnalysisPanel({ hasResume, initialAnalysis }: AnalysisPanelProps
   }, []);
 
   // Poll until the Analysis reaches a terminal status or the hard cap passes.
+  // One plan per tick: it sets the phase and the wait before the next poll.
   useEffect(() => {
-    if (state.kind !== 'analysis' || isTerminal(state.analysis.status) || phase === 'expired')
-      return;
+    if (state.kind !== 'analysis' || isTerminal(state.analysis.status)) return;
     const { created_at: createdAt, analysis_id: analysisId } = state.analysis;
-    // The hard cap must exceed the backend's pending-stale-after + processing-stale-after +
-    // sweep interval (currently 10 min + 5 min + 1 min), or the client would give up on a
-    // row the server may still fail itself. Times use the browser clock against the server's
-    // created_at, so clock skew moves them by the same amount; that is fine at this scale.
-    const first = nextPoll(createdAt, Date.now(), pollAttempt, ANALYSIS_POLL_SCHEDULE);
-    const timer = setTimeout(() => {
-      const plan = nextPoll(createdAt, Date.now(), pollAttempt, ANALYSIS_POLL_SCHEDULE);
-      setPhase(plan.phase);
-      if (plan.phase === 'expired') {
-        // Client error log; the repo has no reporting service, so this follows its console.error pattern.
-        console.error('Analysis polling hit the client hard cap', { analysisId });
-        return;
-      }
-      void poll();
-    }, first.delayMs ?? 0);
+    const plan = nextPoll(createdAt, Date.now(), pollAttempt, ANALYSIS_POLL_SCHEDULE);
+    setPhase(plan.phase);
+    if (plan.phase === 'expired') {
+      // Client error log; the repo has no reporting service, so this follows its console.error pattern.
+      console.error('Analysis polling hit the client hard cap', { analysisId });
+      return;
+    }
+    const timer = setTimeout(() => void poll(), plan.delayMs ?? 0);
     return () => clearTimeout(timer);
-  }, [state, pollAttempt, phase, poll]);
+  }, [state, pollAttempt, poll]);
 
   async function handleAnalyze() {
     setStarting(true);
@@ -144,8 +137,7 @@ export function AnalysisPanel({ hasResume, initialAnalysis }: AnalysisPanelProps
         {state.kind === 'analysis' && (
           <AnalysisView
             analysis={state.analysis}
-            expired={expired}
-            slow={phase === 'slow'}
+            phase={phase}
             onRetry={handleAnalyze}
             retrying={starting}
           />
@@ -163,17 +155,16 @@ export function AnalysisPanel({ hasResume, initialAnalysis }: AnalysisPanelProps
 
 function AnalysisView({
   analysis,
-  expired,
-  slow,
+  phase,
   onRetry,
   retrying,
 }: {
   analysis: Analysis;
-  expired: boolean;
-  slow: boolean;
+  phase: PollPhase;
   onRetry: () => void;
   retrying: boolean;
 }) {
+  const expired = phase === 'expired';
   if (!isTerminal(analysis.status) && !expired) {
     return (
       <div aria-live="polite" className="space-y-1">
@@ -181,7 +172,9 @@ function AnalysisView({
           <Loader2 className="size-4 animate-spin" />
           Analyzing your resume…
         </p>
-        {slow && <p className="text-sm text-muted-foreground">{SLOW_ANALYSIS_MESSAGE}</p>}
+        {phase === 'slow' && (
+          <p className="text-sm text-muted-foreground">{SLOW_ANALYSIS_MESSAGE}</p>
+        )}
       </div>
     );
   }
