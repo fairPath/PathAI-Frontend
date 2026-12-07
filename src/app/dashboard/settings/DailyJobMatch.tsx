@@ -117,8 +117,8 @@ export default function DailyJobMatch({
           </div>
           <p id="daily-job-match-description" className="col-span-2 text-sm text-muted-foreground">
             {showCriteria
-              ? 'Save a minimum salary or a location and radius, and upload a résumé to receive job matches daily at 9:00 a.m. Eastern.'
-              : 'Get a demo email with sample jobs when you turn this on, then daily at 9:00 a.m. Eastern. You can turn it off anytime.'}
+              ? 'Save a minimum salary or a location and radius, and upload a résumé to receive daily matches after the job catalog refreshes.'
+              : 'Get a demo email with sample jobs when you turn this on, then daily after the job catalog refreshes. You can turn it off anytime.'}
           </p>
         </div>
         {showCriteria && (
