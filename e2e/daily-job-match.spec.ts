@@ -77,39 +77,52 @@ test('requires saving edited preferences before the first subscription', async (
   ]);
 });
 
-test('saves a location without salary and restores the chosen radius', async ({ page, stub }) => {
+test('offers all five boroughs and saves the selected borough and radius', async ({
+  page,
+  stub,
+}) => {
   await stub.set({ dailyJobMatchCriteria: null });
   await page.goto('/dashboard/settings');
-  const location = page.getByLabel('City or ZIP code');
+  const location = page.getByLabel('NYC borough');
   const radius = page.getByLabel('Radius');
 
   await expect(radius).toBeDisabled();
-  await location.fill('10001');
+  await expect(location.getByRole('option')).toHaveText([
+    'No location preference',
+    'Bronx',
+    'Brooklyn',
+    'Manhattan',
+    'Queens',
+    'Staten Island',
+  ]);
+  await location.selectOption({ label: 'Bronx' });
   await expect(radius).toHaveValue('25');
   await radius.selectOption('50');
   await page.getByRole('button', { name: 'Save preferences' }).click();
   await expect(page.getByText('Preferences saved.')).toBeVisible();
   await page.reload();
-  await expect(location).toHaveValue('10001');
+  await expect(location).toHaveValue('The Bronx');
   await expect(radius).toHaveValue('50');
   await expect(page.getByLabel('Minimum salary')).toHaveValue('');
-  await location.clear();
+  await location.selectOption('');
   await expect(radius).toBeDisabled();
   await expect(page.getByRole('button', { name: 'Save preferences' })).toBeDisabled();
 });
 
-test('reports invalid locations and keeps previously saved preferences after a failed save', async ({
+test('reports an unverifiable borough and keeps preferences after a failed save', async ({
   page,
   stub,
 }) => {
   await stub.set({ dailyJobMatchCriteria: salaryOnly, dailyJobMatchCriteriaStatus: 422 });
   await page.goto('/dashboard/settings');
-  const location = page.getByLabel('City or ZIP code');
+  const location = page.getByLabel('NYC borough');
   const save = page.getByRole('button', { name: 'Save preferences' });
-  await location.fill('Unrecognized city');
+  await location.selectOption('Queens');
   await save.click();
-  await expect(panelAlert(page)).toHaveText('Enter a valid US city or ZIP code.');
-  await expect(location).toHaveValue('Unrecognized city');
+  await expect(panelAlert(page)).toHaveText(
+    'Could not verify the selected NYC borough. Please try again.'
+  );
+  await expect(location).toHaveValue('Queens');
   await expect(page.getByText('Preferences saved.')).toHaveCount(0);
 
   await stub.set({ dailyJobMatchCriteriaStatus: 503 });
@@ -120,6 +133,36 @@ test('reports invalid locations and keeps previously saved preferences after a f
   await page.reload();
   await expect(page.getByLabel('Minimum salary')).toHaveValue(salaryOnly.salary);
   await expect(location).toHaveValue('');
+});
+
+test('shows a previously saved location and requires a borough or clearing it before saving', async ({
+  page,
+  stub,
+}) => {
+  await stub.set({
+    dailyJobMatchCriteria: { ...salaryOnly, location: 'Chicago', radiusMiles: 50 },
+  });
+  await page.goto('/dashboard/settings');
+  const location = page.getByLabel('NYC borough');
+  const radius = page.getByLabel('Radius');
+  const save = page.getByRole('button', { name: 'Save preferences' });
+
+  await expect(location).toHaveValue('Chicago');
+  await expect(radius).toHaveValue('50');
+  await expect(save).toBeDisabled();
+  await page.getByRole('switch', { name: 'Daily Job Match' }).click();
+  await expect(panelAlert(page)).toHaveText(
+    'Save an NYC borough or clear your saved location before subscribing to Daily Job Match.'
+  );
+  expect((await stub.requests()).filter(({ method }) => method === 'PUT')).toHaveLength(0);
+
+  await location.selectOption('Brooklyn');
+  await expect(radius).toHaveValue('50');
+  await save.click();
+  await expect(page.getByText('Preferences saved.')).toBeVisible();
+  await page.reload();
+  await expect(location).toHaveValue('Brooklyn');
+  await expect(radius).toHaveValue('50');
 });
 
 test('disables settings after a load failure and recovers on reload', async ({ page, stub }) => {

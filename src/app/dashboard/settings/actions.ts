@@ -26,7 +26,7 @@ export async function saveDailyJobMatchCriteria(
   } catch (error) {
     unstable_rethrow(error);
     if (error instanceof ApiError && error.status === 422) {
-      return { ok: false, error: 'Enter a valid US city or ZIP code.' };
+      return { ok: false, error: 'Could not verify the selected NYC borough. Please try again.' };
     }
     return { ok: false, error: 'Could not save your job match preferences. Please try again.' };
   }

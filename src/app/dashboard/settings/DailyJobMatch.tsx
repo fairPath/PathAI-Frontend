@@ -4,7 +4,6 @@ import { useState } from 'react';
 
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { jobSalaryOptions } from '@/lib/job-search';
@@ -17,11 +16,22 @@ const emptyCriteria: DailyJobMatchCriteria = {
   location: '',
   radiusMiles: null,
 };
+const boroughOptions = [
+  { label: 'Bronx', value: 'The Bronx' },
+  { label: 'Brooklyn', value: 'Brooklyn' },
+  { label: 'Manhattan', value: 'Manhattan' },
+  { label: 'Queens', value: 'Queens' },
+  { label: 'Staten Island', value: 'Staten Island' },
+];
 const radiusOptions = [5, 10, 25, 50, 100];
 const selectClass = 'h-9 rounded-md border border-input bg-background px-3 text-sm';
 
 function hasPreference(criteria: DailyJobMatchCriteria | null | undefined) {
   return Boolean(criteria?.salary || (criteria?.location?.trim() && criteria.radiusMiles));
+}
+
+function isLegacyLocation(location: string) {
+  return Boolean(location) && !boroughOptions.some(({ value }) => value === location);
 }
 
 export default function DailyJobMatch({
@@ -40,6 +50,7 @@ export default function DailyJobMatch({
   const [criteriaSaved, setCriteriaSaved] = useState(false);
   const supportsCriteria = preference.ok && preference.data.criteria !== undefined;
   const showCriteria = !preference.ok || supportsCriteria;
+  const hasLegacyLocation = isLegacyLocation(criteria.location);
 
   function changeCriteria(change: Partial<DailyJobMatchCriteria>) {
     setCriteria((current) => ({ ...current, ...change }));
@@ -67,6 +78,12 @@ export default function DailyJobMatch({
   }
 
   async function update(next: boolean) {
+    if (next && supportsCriteria && saved?.location && isLegacyLocation(saved.location)) {
+      setError(
+        'Save an NYC borough or clear your saved location before subscribing to Daily Job Match.'
+      );
+      return;
+    }
     if (next && supportsCriteria && !hasPreference(saved)) {
       setError(
         hasPreference(criteria)
@@ -117,7 +134,7 @@ export default function DailyJobMatch({
           </div>
           <p id="daily-job-match-description" className="col-span-2 text-sm text-muted-foreground">
             {showCriteria
-              ? 'Save a minimum salary or a location and radius, and upload a résumé to receive daily matches after the job catalog refreshes.'
+              ? 'Save a minimum salary or an NYC borough and radius, and upload a résumé to receive daily matches after the job catalog refreshes.'
               : 'Get a demo email with sample jobs when you turn this on, then daily after the job catalog refreshes. You can turn it off anytime.'}
           </p>
         </div>
@@ -144,19 +161,37 @@ export default function DailyJobMatch({
                 </select>
               </div>
               <div className="grid gap-2">
-                <Label htmlFor="job-match-location">City or ZIP code</Label>
-                <Input
+                <Label htmlFor="job-match-location">NYC borough</Label>
+                <select
                   id="job-match-location"
+                  className={selectClass}
                   value={criteria.location}
-                  maxLength={150}
+                  aria-describedby={hasLegacyLocation ? 'job-match-legacy-location' : undefined}
                   onChange={(event) => {
                     const location = event.target.value;
                     changeCriteria({
                       location,
-                      radiusMiles: location.trim() ? (criteria.radiusMiles ?? 25) : null,
+                      radiusMiles: location ? (criteria.radiusMiles ?? 25) : null,
                     });
                   }}
-                />
+                >
+                  <option value="">No location preference</option>
+                  {hasLegacyLocation && (
+                    <option value={criteria.location} disabled>
+                      {criteria.location} (previously saved)
+                    </option>
+                  )}
+                  {boroughOptions.map(({ label, value }) => (
+                    <option key={value} value={value}>
+                      {label}
+                    </option>
+                  ))}
+                </select>
+                {hasLegacyLocation && (
+                  <p id="job-match-legacy-location" className="text-sm text-muted-foreground">
+                    Choose an NYC borough or clear your saved location before saving.
+                  </p>
+                )}
                 <Label htmlFor="job-match-radius">Radius</Label>
                 <select
                   id="job-match-radius"
@@ -165,7 +200,7 @@ export default function DailyJobMatch({
                   disabled={!criteria.location.trim()}
                   onChange={(event) => changeCriteria({ radiusMiles: Number(event.target.value) })}
                 >
-                  {!criteria.radiusMiles && <option value="">Enter a city or ZIP code</option>}
+                  {!criteria.radiusMiles && <option value="">Choose an NYC borough</option>}
                   {radiusOptions.map((miles) => (
                     <option key={miles} value={miles}>
                       {miles} miles
@@ -174,7 +209,7 @@ export default function DailyJobMatch({
                 </select>
               </div>
               <div className="flex flex-wrap items-center gap-3">
-                <Button type="submit" disabled={!hasPreference(criteria)}>
+                <Button type="submit" disabled={!hasPreference(criteria) || hasLegacyLocation}>
                   Save preferences
                 </Button>
                 {criteriaSaved && (
