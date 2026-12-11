@@ -31,7 +31,8 @@ export function analysis(overrides: Partial<Analysis> = {}): Analysis {
   return {
     analysis_id: '11111111-1111-1111-1111-111111111111',
     status: 'PENDING',
-    created_at: '2026-01-01T00:00:00Z',
+    // Now, so a running Analysis is inside the polling hard cap (it counts from created_at).
+    created_at: new Date().toISOString(),
     error_code: null,
     retryable: null,
     scores: null,
