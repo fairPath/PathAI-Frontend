@@ -28,6 +28,9 @@ const defaultState = () => ({
   },
   latest: [],
   dailyJobMatch: false,
+  dailyJobMatchCriteria: null,
+  dailyJobMatchLoadStatus: 200,
+  dailyJobMatchCriteriaStatus: 200,
   dailyJobMatchSaveStatus: 200,
   analyze: { status: 202, body: null },
   afterAnalyze: null,
@@ -83,14 +86,24 @@ const server = http.createServer(async (req, res) => {
   if (req.method === 'GET' && pathname === '/users/me') {
     return send(res, 200, state.user);
   }
+  if (pathname === '/users/me/daily-job-match/criteria' && req.method === 'PUT') {
+    if (!req.headers.authorization?.startsWith('Bearer ')) return send(res, 401, {});
+    if (state.dailyJobMatchCriteriaStatus !== 200) {
+      return send(res, state.dailyJobMatchCriteriaStatus, {});
+    }
+    state.dailyJobMatchCriteria = await readJson(req);
+    return send(res, 200, { enabled: state.dailyJobMatch, criteria: state.dailyJobMatchCriteria });
+  }
   if (pathname === '/users/me/daily-job-match') {
     if (!req.headers.authorization?.startsWith('Bearer ')) return send(res, 401, {});
     if (req.method === 'PUT') {
       if (state.dailyJobMatchSaveStatus !== 200)
         return send(res, state.dailyJobMatchSaveStatus, {});
       state.dailyJobMatch = (await readJson(req)).enabled;
+    } else if (state.dailyJobMatchLoadStatus !== 200) {
+      return send(res, state.dailyJobMatchLoadStatus, {});
     }
-    return send(res, 200, { enabled: state.dailyJobMatch });
+    return send(res, 200, { enabled: state.dailyJobMatch, criteria: state.dailyJobMatchCriteria });
   }
   if (req.method === 'GET' && pathname === '/resumes/analysis') {
     if (state.latest.length === 0) return send(res, 204);

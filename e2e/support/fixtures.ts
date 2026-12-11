@@ -1,5 +1,6 @@
 import { expect, test as base, type Locator, type Page } from '@playwright/test';
 
+import type { DailyJobMatchCriteria } from '../../src/app/dashboard/settings/actions';
 import type { Analysis } from '../../src/types/ResumeAnalysis';
 
 const STUB = 'http://127.0.0.1:4010';
@@ -10,6 +11,9 @@ type StubState = {
   user?: Record<string, unknown>;
   latest?: Analysis[];
   dailyJobMatchSaveStatus?: number;
+  dailyJobMatchCriteria?: DailyJobMatchCriteria | null;
+  dailyJobMatchLoadStatus?: number;
+  dailyJobMatchCriteriaStatus?: number;
   analyze?: { status: number; body?: unknown; raw?: string };
   afterAnalyze?: Analysis[] | null;
   deletion?: { status: number; body: unknown };
