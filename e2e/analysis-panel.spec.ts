@@ -194,6 +194,39 @@ test.describe('Analysis panel', () => {
     await page.unrouteAll({ behavior: 'ignoreErrors' });
   });
 
+  test('Retry after the hard cap shows a result the server already finished, without a new Analysis', async ({
+    page,
+    stub,
+  }) => {
+    // ANALYSIS_POLL_SCHEDULE.hardCapMs; e2e does not import app code at runtime.
+    const hardCapMs = 20 * 60_000;
+    const createdAt = new Date(Date.now() - hardCapMs + 3_000).toISOString();
+    // First read is the page load; the next is Retry's re-check. Failed polls never reach the stub.
+    await stub.set({
+      latest: [analysis({ status: 'PROCESSING', created_at: createdAt }), completed],
+    });
+    // Every status check fails until the cap passes: a status outage, not a hang.
+    await page.route('**/dashboard/profile', (route) =>
+      route.request().method() === 'POST' && route.request().headers()['next-action']
+        ? route.abort()
+        : route.continue()
+    );
+
+    await page.goto('/dashboard/profile');
+    await expect(panelAlert(page)).toHaveText(/Analysis didn't finish\./, { timeout: 6_000 });
+
+    // The outage is over.
+    await page.unrouteAll({ behavior: 'ignoreErrors' });
+    await page.getByRole('button', { name: 'Retry' }).click();
+
+    await expect(page.getByText('Overall')).toBeVisible();
+    await expect(page.getByText('No issues found.')).toBeVisible();
+    const analyzeCalls = (await stub.requests()).filter(
+      (r) => r.method === 'POST' && r.path === '/resumes/analyze'
+    );
+    expect(analyzeCalls).toHaveLength(0);
+  });
+
   test.describe('starting an Analysis', () => {
     test('is not possible without a confirmed resume', async ({ page, stub }) => {
       await stub.set({

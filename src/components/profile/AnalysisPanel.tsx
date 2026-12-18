@@ -109,6 +109,14 @@ export function AnalysisPanel({ hasResume, initialAnalysis }: AnalysisPanelProps
   async function handleAnalyze() {
     setStarting(true);
     try {
+      if (expired) {
+        //check if server already has completed analysis before starting over
+        const latestAnalysis = await runAiAction(getLatestAnalysis);
+        if (latestAnalysis.ok && latestAnalysis.data && isTerminal(latestAnalysis.data.status)) {
+          setState(toPanelState(latestAnalysis));
+          return;
+        }
+      }
       const result = await runAiAction(startAnalysis);
       setPollFailed(false);
       setPhase('normal');
