@@ -79,7 +79,11 @@ export function parseAnalysisResponse(value: unknown): import('@/types/ResumeAna
   const analysis = value as import('@/types/ResumeAnalysis').Analysis;
   if (
     typeof analysis.analysis_id !== 'string' ||
-    !['PENDING', 'PROCESSING', 'COMPLETED', 'FAILED'].includes(analysis.status)
+    !['PENDING', 'PROCESSING', 'COMPLETED', 'FAILED'].includes(analysis.status) ||
+    // Polling counts the hard cap from created_at, so a row without a parseable one would never
+    // expire. Rejecting it here keeps every row in the panel's state countable.
+    typeof analysis.created_at !== 'string' ||
+    !Number.isFinite(Date.parse(analysis.created_at))
   )
     throw new Error('Invalid analysis response');
   return analysis;
