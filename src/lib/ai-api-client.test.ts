@@ -64,7 +64,7 @@ describe('all AI actions use the shared request wrapper', () => {
     expect(JSON.stringify(await getLatestAnalysis())).not.toContain('private network details');
   });
   it('keeps successful feature-specific responses and handles empty status reads', async () => {
-    const analysis = { analysis_id: 'a', status: 'PENDING' };
+    const analysis = { analysis_id: 'a', status: 'PENDING', created_at: '2026-12-18T10:00:00Z' };
     fetchMock.mockResolvedValueOnce(http(analysis, 202));
     expect(await startAnalysis()).toEqual({ ok: true, data: analysis });
     const job = { jobId: 'job', saved: true, comparisonStatus: 'PENDING' };
