@@ -11,6 +11,8 @@ import { ResumePresignUrlResponse } from '@/types/ResumePresignUrlResponse';
 import { revalidatePath } from 'next/cache';
 import { isRedirectError } from 'next/dist/client/components/redirect-error';
 
+const ANALYSIS_POLL_TIMEOUT_MS = 10_000; // 10 seconds to handle longest poll gap so a hang cant hold up action queue
+
 // Replacing or deleting the Resume is rejected while an Analysis runs. Spring's
 // body is JSON: show fixed copy for that code, and keep the old message otherwise.
 function resumeChangeError(error: unknown): string {
@@ -110,7 +112,9 @@ export async function startAnalysis(): Promise<StartAnalysisResult> {
 
 /** The latest Analysis, or null when the resume has never been analyzed. */
 export async function getLatestAnalysis(): Promise<AiRequestResult<Analysis | null>> {
-  return aiApiFetch('/resumes/analysis', { method: 'GET', cache: 'no-store' }, (value) =>
-    value == null ? null : parseAnalysisResponse(value)
+  return aiApiFetch(
+    '/resumes/analysis',
+    { method: 'GET', cache: 'no-store', signal: AbortSignal.timeout(ANALYSIS_POLL_TIMEOUT_MS) },
+    (value) => (value == null ? null : parseAnalysisResponse(value))
   );
 }

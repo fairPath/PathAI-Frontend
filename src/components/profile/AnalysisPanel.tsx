@@ -53,6 +53,10 @@ export function AnalysisPanel({ hasResume, initialAnalysis }: AnalysisPanelProps
   const [pollAttempt, setPollAttempt] = useState(0);
   // Set from the server's created_at, so a reload picks up where the Analysis really is.
   const [phase, setPhase] = useState<PollPhase>('normal');
+  const runningStartTime =
+    state.kind === 'analysis' && !isTerminal(state.analysis.status)
+      ? state.analysis.created_at
+      : null;
 
   const poll = useCallback(async () => {
     try {
@@ -86,6 +90,22 @@ export function AnalysisPanel({ hasResume, initialAnalysis }: AnalysisPanelProps
     return () => clearTimeout(timer);
   }, [state, pollAttempt, poll]);
 
+  useEffect(() => {
+    if (!runningStartTime) return;
+    const created = Date.parse(runningStartTime);
+    const validTS = Number.isFinite(created);
+    if (!validTS) return;
+    const deadline = created + ANALYSIS_POLL_SCHEDULE.hardCapMs;
+    const now = Date.now();
+    const delay = deadline - now;
+
+    const timer = setTimeout(() => {
+      setPhase('expired');
+    }, delay);
+
+    return () => clearTimeout(timer);
+  }, [runningStartTime]);
+
   async function handleAnalyze() {
     setStarting(true);
     try {
@@ -105,7 +125,8 @@ export function AnalysisPanel({ hasResume, initialAnalysis }: AnalysisPanelProps
     }
   }
 
-  const expired = phase === 'expired';
+  const expired =
+    phase === 'expired' && state.kind === 'analysis' && !isTerminal(state.analysis.status);
   const running = state.kind === 'analysis' && !isTerminal(state.analysis.status) && !expired;
   // A failure a retry cannot fix hides Retry; Analyze must not offer the same retry.
   const blocked = state.kind === 'analysis' && !canStartAnotherAnalysis(state.analysis);
@@ -140,6 +161,7 @@ export function AnalysisPanel({ hasResume, initialAnalysis }: AnalysisPanelProps
             phase={phase}
             onRetry={handleAnalyze}
             retrying={starting}
+            expired={expired}
           />
         )}
 
@@ -158,13 +180,14 @@ function AnalysisView({
   phase,
   onRetry,
   retrying,
+  expired,
 }: {
   analysis: Analysis;
   phase: PollPhase;
   onRetry: () => void;
   retrying: boolean;
+  expired: boolean;
 }) {
-  const expired = phase === 'expired';
   if (!isTerminal(analysis.status) && !expired) {
     return (
       <div aria-live="polite" className="space-y-1">

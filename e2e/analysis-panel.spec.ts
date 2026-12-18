@@ -161,6 +161,39 @@ test.describe('Analysis panel', () => {
     await expect(page.getByRole('button', { name: 'Analyze' })).toBeEnabled();
   });
 
+  test('a status check that never answers still hits the hard cap and offers Retry', async ({
+    page,
+    stub,
+  }) => {
+    // ANALYSIS_POLL_SCHEDULE.hardCapMs; e2e does not import app code at runtime.
+    const hardCapMs = 20 * 60_000;
+    await stub.set({
+      latest: [
+        analysis({
+          status: 'PROCESSING',
+          created_at: new Date(Date.now() - hardCapMs + 3_000).toISOString(),
+        }),
+      ],
+    });
+    // Hold every Server Action call from the browser and never answer: a hang between the
+    // browser and Next, which the server-side status timeout cannot end.
+    await page.route('**/dashboard/profile', (route) =>
+      route.request().method() === 'POST' && route.request().headers()['next-action']
+        ? new Promise<void>(() => {})
+        : route.continue()
+    );
+
+    await page.goto('/dashboard/profile');
+    await expect(page.getByText('Analyzing your resume…')).toBeVisible();
+
+    // Under the 10s status timeout, so only the client deadline timer can pass this.
+    await expect(panelAlert(page)).toHaveText(/Analysis didn't finish\./, { timeout: 6_000 });
+    await expect(page.getByRole('button', { name: 'Retry' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Analyze' })).toBeEnabled();
+
+    await page.unrouteAll({ behavior: 'ignoreErrors' });
+  });
+
   test.describe('starting an Analysis', () => {
     test('is not possible without a confirmed resume', async ({ page, stub }) => {
       await stub.set({
